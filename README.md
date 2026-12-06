@@ -1,0 +1,128 @@
+# Doctor ERP — Phase 1
+
+Role-based doctor practice-management foundation built with **React + Vite + TypeScript + Tailwind CSS**, **Node.js + Express + TypeScript**, **PostgreSQL**, **Nginx**, and **Docker Compose**.
+
+## Phase 1 Scope
+
+- Dockerized `frontend` (Nginx on host `8080` -> container `80`), `backend` (internal port `3001`), and `db` (PostgreSQL, internal port `5432`)
+- Transactional SQL migrations (`schema_migrations`) and idempotent role/permission/Super Admin seed scripts
+- Argon2id password hashing, short-lived JWT access tokens (memory-only on client), and SHA-256 hashed rotating refresh tokens in `HttpOnly` + `SameSite` cookies with reuse detection and double-submit CSRF protection
+- Dynamic data-driven RBAC (`users.*`, `roles.*`, `audit.view`, etc.), last-active-Super-Admin protection, and doctor-level ownership isolation foundation (`patients` & `appointments`)
+- Centralized, append-only `audit_logs` with `Asia/Kolkata` display formatting and automatic secret stripping
+- Admin and Doctor application layouts, Login, Profile/Change Password, Dashboard, User Management, Role Management, Permission Matrix, and Audit Log screens
+
+> **Business rule note:** `doctor_profiles` intentionally omits `consultation_fee`. Consultation/service fees are entered and preserved per visit at invoice creation (Phase 2).
+
+## Installed & Pinned Versions
+
+| Layer | Package / Image | Exact Installed Version |
+| :--- | :--- | :--- |
+| Frontend | `react`, `react-dom` | `19.3.1` |
+| Build tool | `vite` | `8.4.1` |
+| Styling | `tailwindcss`, `@tailwindcss/vite` | `4.3.5` |
+| Frontend routing & state | `react-router-dom`, `zustand`, `axios` | `7.18.7`, `5.1.0`, `1.22.0` |
+| Frontend TypeScript | `typescript` | `6.0.3` |
+| Backend runtime | `node` (Docker & Host) | `24-alpine` (`v24.22.0` host) |
+| API framework | `express` | `5.3.0` |
+| Database & driver | `postgres` (Docker), `pg` | `17-alpine`, `8.23.1` |
+| Security & validation | `argon2`, `jsonwebtoken`, `helmet`, `zod`, `express-rate-limit` | `0.45.2`, `9.0.3`, `8.3.0`, `4.6.7`, `8.7.5` |
+| Backend TypeScript & tests | `typescript`, `vitest`, `supertest` | `5.9.3`, `5.1.2`, `7.3.2` |
+| Web server | `nginx` (Docker) | `1.27-alpine` |
+
+## Prerequisites
+
+- **Docker Engine / Docker Desktop** + **Docker Compose**
+- Optional for local non-Docker dev/tests: **Node.js 24 LTS** and **PostgreSQL 17**
+
+## Task Runner (`tasks.py`)
+
+Use `tasks.py` (Python 3.8+, zero external Python dependencies) for one-command local startup, testing, and deployment across Windows, macOS, and Linux:
+
+```powershell
+python tasks.py              # List all available commands
+python tasks.py bootstrap    # Create .env from .env.example (first time)
+python tasks.py dev          # Start local dev stack (Vite HMR + tsx watch + DB port 5432)
+python tasks.py deploy       # Build & start production stack detached (alias: prod)
+python tasks.py health       # Check container statuses and probe /api/v1/health
+python tasks.py ps           # Show container status
+python tasks.py logs         # Tail live container logs
+python tasks.py migrate      # Run pending SQL migrations inside backend container
+python tasks.py seed         # Run idempotent role/permission/Super Admin seed
+python tasks.py test         # Run backend typecheck + Vitest integration suite
+python tasks.py down         # Stop containers (preserves pgdata volume)
+python tasks.py clean        # Stop containers AND delete pgdata volume (asks confirmation)
+```
+
+## Quick Start (Docker Production-Like Stack)
+
+1. Copy `.env.example` to `.env` and replace all placeholder passwords/secrets:
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+   Set strong values for `POSTGRES_PASSWORD`, `JWT_ACCESS_SECRET`, and `BOOTSTRAP_ADMIN_PASSWORD`.
+   If serving over HTTPS in production, set `COOKIE_SECURE=true` and `CORS_ORIGIN=https://your-domain`.
+
+2. Start PostgreSQL, Backend (runs migrations & seeds automatically on startup), and Frontend:
+   ```powershell
+   docker compose up --build -d
+   ```
+
+3. Verify service health and open the app:
+   - Frontend & Reverse Proxy: `http://localhost:8080`
+   - Health check (via proxy): `http://localhost:8080/api/v1/health`
+
+4. Stop containers (preserves `pgdata` volume):
+   ```powershell
+   docker compose down
+   ```
+
+## Local Development Override
+
+To expose PostgreSQL on `localhost:5432` and run Vite HMR + `tsx watch` inside containers:
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+```
+
+For local host execution against a running PostgreSQL instance:
+
+```powershell
+cd backend
+npm install
+npm run migrate
+npm run seed
+npm run dev
+```
+
+In a second terminal:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+## Running Tests & Type Checks
+
+```powershell
+# Backend typecheck, build, and tests
+cd backend
+npm run typecheck
+npm run build
+npm test
+
+# Frontend typecheck and production build
+cd ../frontend
+npm run typecheck
+npm run build
+```
+
+> `backend/tests/api.integration.test.ts` runs against PostgreSQL when `DATABASE_URL` is reachable and skips gracefully when PostgreSQL is offline.
+
+## Key API Endpoints (`/api/v1`)
+
+- **Auth:** `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`, `PATCH /auth/change-password`
+- **Users:** `GET /users`, `POST /users`, `GET /users/:id`, `PATCH /users/:id`, `PATCH /users/:id/status`, `PUT /users/:id/roles`
+- **Roles & Permissions:** `GET /roles`, `POST /roles`, `GET /roles/:id`, `PATCH /roles/:id`, `DELETE /roles/:id`, `PUT /roles/:id/permissions`, `GET /permissions`, `GET /permissions/modules`
+- **Dashboard & Audit:** `GET /dashboard/summary`, `GET /audit-logs`
+- **Foundational Ownership-Scoped Reads:** `GET /patients`, `GET /patients/:id`, `GET /appointments`, `GET /appointments/:id`
