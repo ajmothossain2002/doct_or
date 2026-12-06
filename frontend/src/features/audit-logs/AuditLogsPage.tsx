@@ -91,6 +91,9 @@ export function AuditLogsPage() {
           <option value="auth">auth</option>
           <option value="users">users</option>
           <option value="roles">roles</option>
+          <option value="patients">patients</option>
+          <option value="calendar">calendar</option>
+          <option value="invoices">invoices</option>
         </select>
         <input
           type="date"

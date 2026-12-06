@@ -35,6 +35,7 @@ export interface AuditListFilter {
   module?: string;
   action?: string;
   entityType?: string;
+  entityId?: string;
   userId?: string;
   search?: string;
   startDate?: string;

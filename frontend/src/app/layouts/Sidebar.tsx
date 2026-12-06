@@ -63,27 +63,27 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     label: 'Calendar',
+    path: '/calendar',
     icon: CalendarDays,
     permissions: ['calendar.view'],
-    phase2: true,
   },
   {
     label: 'Patients',
+    path: '/patients',
     icon: Stethoscope,
     permissions: ['patients.view'],
-    phase2: true,
   },
   {
     label: 'Invoices',
+    path: '/invoices',
     icon: FileSpreadsheet,
     permissions: ['invoices.view'],
-    phase2: true,
   },
   {
     label: 'Reports',
+    path: '/reports',
     icon: BarChart3,
     permissions: ['reports.view'],
-    phase2: true,
   },
 ];
 

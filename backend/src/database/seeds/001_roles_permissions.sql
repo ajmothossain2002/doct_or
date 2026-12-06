@@ -15,10 +15,15 @@ INSERT INTO permissions (module, action, permission_key, description) VALUES
     ('roles', 'delete', 'roles.delete', 'Delete eligible custom roles'),
     ('roles', 'assign_permissions', 'roles.assign_permissions', 'Assign or revoke permissions on roles'),
 
-    ('patients', 'view', 'patients.view', 'View patient records within authorized scope'),
+    ('patients', 'view', 'patients.view', 'View patient records within authorized ownership scope'),
     ('patients', 'create', 'patients.create', 'Register new patients'),
-    ('patients', 'update', 'patients.update', 'Update patient details'),
-    ('patients', 'delete', 'patients.delete', 'Soft-delete patient records'),
+    ('patients', 'update', 'patients.update', 'Update permitted patient details'),
+    ('patients', 'delete', 'patients.delete', 'Soft-delete patient records (legacy alias)'),
+    ('patients', 'archive', 'patients.archive', 'Archive patient records'),
+    ('patients', 'restore', 'patients.restore', 'Restore archived patient records'),
+    ('patients', 'assign', 'patients.assign', 'Assign or reassign primary doctor for a patient'),
+    ('patients', 'view_all', 'patients.view_all', 'View all patients across all doctors'),
+    ('patients', 'view_audit', 'patients.view_audit', 'View patient-specific audit history'),
 
     ('calendar', 'view', 'calendar.view', 'View appointment calendar within authorized scope'),
     ('calendar', 'create', 'calendar.create', 'Schedule appointments'),

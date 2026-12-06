@@ -1,42 +1,40 @@
-import { NextFunction, Request, Response, Router } from 'express';
+import { Router } from 'express';
 import { authenticate } from '../../middleware/authenticate';
-import { assertDoctorRecordAccess, requirePermission } from '../../middleware/authorize';
-import { AppError } from '../../shared/errors/AppError';
-import { sendSuccess } from '../../shared/utils/response';
-import { uuidSchema, validateSchema } from '../../shared/validators/common';
-import { patientsRepository } from './patients.repository';
+import { requireAnyPermission, requirePermission } from '../../middleware/authorize';
+import {
+  archivePatientController,
+  assignDoctorController,
+  createPatientController,
+  getPatientController,
+  listPatientAuditLogsController,
+  listPatientsController,
+  restorePatientController,
+  updatePatientController,
+} from './patients.controller';
 
 const router = Router();
 router.use(authenticate);
 
-router.get('/', requirePermission('patients.view'), async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const hasGlobalRead = req.auth!.permissions.has('users.view');
-    const items = await patientsRepository.listScoped(hasGlobalRead ? null : req.auth!.userId);
-    sendSuccess(res, {
-      message: 'Patients fetched successfully.',
-      data: items,
-    });
-  } catch (error) {
-    next(error);
-  }
-});
-
-router.get('/:id', requirePermission('patients.view'), async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const id = validateSchema(uuidSchema, req.params.id);
-    const patient = await patientsRepository.findById(id);
-    if (!patient) {
-      throw new AppError(404, 'PATIENT_NOT_FOUND', 'Patient record not found.');
-    }
-    assertDoctorRecordAccess(req, patient.primaryDoctorId, 'users.view');
-    sendSuccess(res, {
-      message: 'Patient fetched successfully.',
-      data: patient,
-    });
-  } catch (error) {
-    next(error);
-  }
-});
+router.get('/', requirePermission('patients.view'), listPatientsController);
+router.post('/', requirePermission('patients.create'), createPatientController);
+router.get('/:id', requirePermission('patients.view'), getPatientController);
+router.patch('/:id', requirePermission('patients.update'), updatePatientController);
+router.post(
+  '/:id/archive',
+  requireAnyPermission('patients.archive', 'patients.delete'),
+  archivePatientController,
+);
+router.delete(
+  '/:id',
+  requireAnyPermission('patients.archive', 'patients.delete'),
+  archivePatientController,
+);
+router.post('/:id/restore', requirePermission('patients.restore'), restorePatientController);
+router.post('/:id/assign-doctor', requirePermission('patients.assign'), assignDoctorController);
+router.get(
+  '/:id/audit-logs',
+  requirePermission('patients.view', 'patients.view_audit'),
+  listPatientAuditLogsController,
+);
 
 export default router;

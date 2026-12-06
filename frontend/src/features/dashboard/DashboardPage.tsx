@@ -254,7 +254,12 @@ export function DashboardPage() {
               <p className="mt-2 text-3xl font-bold text-slate-900">
                 {doc.assignedPatientsCount}
               </p>
-              <p className="mt-1 text-xs text-slate-400">Doctor-scoped records (Phase 2)</p>
+              <Link
+                to="/patients"
+                className="mt-1 inline-block text-xs font-semibold text-teal-700 hover:text-teal-800"
+              >
+                Manage Patients →
+              </Link>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
               <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -263,7 +268,12 @@ export function DashboardPage() {
               <p className="mt-2 text-3xl font-bold text-slate-900">
                 {doc.upcomingAppointmentsCount}
               </p>
-              <p className="mt-1 text-xs text-slate-400">Calendar shell (Phase 2)</p>
+              <Link
+                to="/calendar"
+                className="mt-1 inline-block text-xs font-semibold text-teal-700 hover:text-teal-800"
+              >
+                Open Calendar →
+              </Link>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
               <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -272,7 +282,12 @@ export function DashboardPage() {
               <p className="mt-2 text-3xl font-bold text-slate-900">
                 {doc.completedVisitsCount}
               </p>
-              <p className="mt-1 text-xs text-slate-400">Invoicing ready in Phase 2</p>
+              <Link
+                to="/invoices"
+                className="mt-1 inline-block text-xs font-semibold text-teal-700 hover:text-teal-800"
+              >
+                Manage Invoices →
+              </Link>
             </div>
           </div>
 
@@ -282,14 +297,19 @@ export function DashboardPage() {
                 <CalendarDays className="h-5 w-5 text-teal-600" />
                 <div>
                   <h2 className="text-lg font-semibold text-slate-900">
-                    Calendar Workspace (Phase 1 Shell)
+                    Upcoming Schedule
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Interactive calendar scheduling and visit invoicing will be enabled in Phase 2.
+                    Next scheduled and confirmed patient consultations.
                   </p>
                 </div>
               </div>
-              <StatusBadge variant="amber">Phase 2 Module</StatusBadge>
+              <Link
+                to="/calendar"
+                className="text-xs font-semibold text-teal-700 hover:text-teal-800"
+              >
+                View Full Calendar →
+              </Link>
             </div>
 
             {doc.upcomingAppointments.length === 0 ? (

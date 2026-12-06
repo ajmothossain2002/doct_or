@@ -143,3 +143,163 @@ export interface DashboardSummary {
     }>;
   };
 }
+
+export type PatientStatusFilter = 'active' | 'archived' | 'all';
+export type PatientSortBy = 'created_at' | 'updated_at' | 'full_name' | 'patient_code';
+export type SortOrder = 'asc' | 'desc';
+
+export interface PatientRecord {
+  id: string;
+  patientCode: string;
+  fullName: string;
+  phone: string | null;
+  email: string | null;
+  gender: string | null;
+  dateOfBirth: string | null;
+  address: string | null;
+  addressLine: string | null;
+  city: string | null;
+  state: string | null;
+  postalCode: string | null;
+  country: string | null;
+  emergencyContactName: string | null;
+  emergencyContactPhone: string | null;
+  primaryDoctorId: string;
+  primaryDoctorName: string;
+  primaryDoctorCode: string | null;
+  notes: string | null;
+  isArchived: boolean;
+  createdAt: string;
+  updatedAt: string;
+  createdBy: string | null;
+  createdByName: string | null;
+  updatedBy: string | null;
+  updatedByName: string | null;
+  deletedAt: string | null;
+  deletedBy: string | null;
+  deletedByName: string | null;
+}
+
+export interface PatientVisitSummary {
+  id: string;
+  appointmentDate: string;
+  startTime: string;
+  endTime: string;
+  status: string;
+  reason: string | null;
+  notes: string | null;
+  doctorId: string;
+  doctorName: string;
+}
+
+export interface PatientDetailRecord extends PatientRecord {
+  visitHistory: PatientVisitSummary[];
+}
+
+export type AppointmentStatus =
+  | 'SCHEDULED'
+  | 'CONFIRMED'
+  | 'COMPLETED'
+  | 'CANCELLED'
+  | 'NO_SHOW';
+
+export interface AppointmentRecord {
+  id: string;
+  patientId: string;
+  patientCode: string;
+  patientName: string;
+  patientPhone: string | null;
+  doctorId: string;
+  doctorName: string;
+  doctorCode: string | null;
+  appointmentDate: string;
+  startTime: string;
+  endTime: string;
+  status: AppointmentStatus;
+  reason: string | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type PaymentStatus = 'UNPAID' | 'PARTIAL' | 'PAID' | 'REFUNDED' | 'CANCELLED';
+export type PaymentMethod = 'CASH' | 'UPI' | 'CARD' | 'BANK_TRANSFER' | 'OTHER';
+export type PaymentEntryType = 'PAYMENT' | 'REFUND';
+
+export interface InvoiceLineItemRecord {
+  id: string;
+  description: string;
+  quantity: number;
+  unitPrice: string;
+  lineTotal: string;
+  sortOrder: number;
+}
+
+export interface InvoicePaymentRecord {
+  id: string;
+  entryType: PaymentEntryType;
+  amount: string;
+  paymentMethod: PaymentMethod;
+  referenceNumber: string | null;
+  paidAt: string;
+  notes: string | null;
+}
+
+export interface InvoiceRecord {
+  id: string;
+  invoiceNumber: string;
+  appointmentId: string | null;
+  doctorId: string;
+  doctorName: string;
+  doctorCode: string | null;
+  patientId: string;
+  patientCode: string;
+  patientName: string;
+  patientPhone: string | null;
+  visitDate: string;
+  subtotalAmount: string;
+  discountAmount: string;
+  taxAmount: string;
+  totalAmount: string;
+  paidAmount: string;
+  refundedAmount: string;
+  outstandingAmount: string;
+  paymentStatus: PaymentStatus;
+  notes: string | null;
+  issuedAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface InvoiceDetailRecord extends InvoiceRecord {
+  lineItems: InvoiceLineItemRecord[];
+  payments: InvoicePaymentRecord[];
+}
+
+export interface IncomeReportRow {
+  period: string;
+  invoiceCount: number;
+  invoicedAmount: string;
+  paidAmount: string;
+  refundedAmount: string;
+  netCollectedAmount: string;
+  outstandingAmount: string;
+}
+
+export interface IncomeReportTotals {
+  invoiceCount: number;
+  invoicedAmount: string;
+  paidAmount: string;
+  refundedAmount: string;
+  netCollectedAmount: string;
+  outstandingAmount: string;
+}
+
+export interface IncomeReportResponse {
+  startDate?: string;
+  endDate?: string;
+  year?: number;
+  doctorId: string | null;
+  rows: IncomeReportRow[];
+  totals: IncomeReportTotals;
+}

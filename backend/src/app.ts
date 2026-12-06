@@ -10,8 +10,10 @@ import appointmentsRoutes from './modules/appointments/appointments.routes';
 import auditRoutes from './modules/audit/audit.routes';
 import authRoutes from './modules/auth/auth.routes';
 import dashboardRoutes from './modules/dashboard/dashboard.routes';
+import invoicesRoutes from './modules/invoices/invoices.routes';
 import patientsRoutes from './modules/patients/patients.routes';
 import permissionsRoutes from './modules/permissions/permissions.routes';
+import reportsRoutes from './modules/reports/reports.routes';
 import rolesRoutes from './modules/roles/roles.routes';
 import usersRoutes from './modules/users/users.routes';
 
@@ -65,6 +67,8 @@ export function createApp() {
   app.use('/api/v1/audit-logs', auditRoutes);
   app.use('/api/v1/patients', patientsRoutes);
   app.use('/api/v1/appointments', appointmentsRoutes);
+  app.use('/api/v1/invoices', invoicesRoutes);
+  app.use('/api/v1/reports', reportsRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

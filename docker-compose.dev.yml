@@ -25,6 +25,7 @@ services:
       target: dev
     environment:
       VITE_API_TARGET: http://backend:3001
+      CHOKIDAR_USEPOLLING: "true"
     ports: !override
       - "${FRONTEND_PORT:-8080}:5173"
     volumes:
