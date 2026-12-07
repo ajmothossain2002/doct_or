@@ -26,13 +26,42 @@ INSERT INTO permissions (module, action, permission_key, description) VALUES
     ('patients', 'view_audit', 'patients.view_audit', 'View patient-specific audit history'),
 
     ('calendar', 'view', 'calendar.view', 'View appointment calendar within authorized scope'),
-    ('calendar', 'create', 'calendar.create', 'Schedule appointments'),
-    ('calendar', 'update', 'calendar.update', 'Reschedule or update appointment status'),
-    ('calendar', 'delete', 'calendar.delete', 'Cancel or remove appointments'),
+    ('calendar', 'create', 'calendar.create', 'Schedule appointments (calendar alias)'),
+    ('calendar', 'update', 'calendar.update', 'Reschedule or update appointments (calendar alias)'),
+    ('calendar', 'delete', 'calendar.delete', 'Cancel appointments (calendar alias)'),
+
+    ('appointments', 'view', 'appointments.view', 'View own appointments and details'),
+    ('appointments', 'view_all', 'appointments.view_all', 'View appointments across all doctors'),
+    ('appointments', 'create', 'appointments.create', 'Schedule new appointments'),
+    ('appointments', 'update', 'appointments.update', 'Update appointment details'),
+    ('appointments', 'reschedule', 'appointments.reschedule', 'Reschedule existing appointments'),
+    ('appointments', 'cancel', 'appointments.cancel', 'Cancel scheduled or confirmed appointments'),
+    ('appointments', 'complete', 'appointments.complete', 'Mark appointments as completed'),
+    ('appointments', 'mark_no_show', 'appointments.mark_no_show', 'Mark appointments as no-show'),
+    ('appointments', 'assign_doctor', 'appointments.assign_doctor', 'Assign or reassign appointment doctor'),
+    ('appointments', 'view_audit', 'appointments.view_audit', 'View appointment audit history'),
+
+    ('visits', 'view', 'visits.view', 'View visit records within authorized scope'),
+    ('visits', 'complete', 'visits.complete', 'Complete appointments and create visit records'),
+    ('visits', 'update_summary', 'visits.update_summary', 'Create or update visit outcome summary'),
 
     ('invoices', 'view', 'invoices.view', 'View invoices within authorized scope'),
-    ('invoices', 'create', 'invoices.create', 'Generate visit invoices'),
+    ('invoices', 'view_all', 'invoices.view_all', 'View invoices across all doctors'),
+    ('invoices', 'create', 'invoices.create', 'Create draft and visit invoices'),
+    ('invoices', 'issue', 'invoices.issue', 'Issue finalized invoices'),
     ('invoices', 'download', 'invoices.download', 'Download invoice PDFs'),
+    ('invoices', 'void', 'invoices.void', 'Void issued or draft invoices with reason'),
+
+    ('payments', 'view', 'payments.view', 'View payment records within authorized scope'),
+    ('payments', 'create', 'payments.create', 'Record invoice payments'),
+    ('payments', 'view_all', 'payments.view_all', 'View payment records across all doctors'),
+
+    ('services', 'view', 'services.view', 'View clinic and own services catalog'),
+    ('services', 'view_all', 'services.view_all', 'View all services across doctors including deleted'),
+    ('services', 'create', 'services.create', 'Create new services with per-day pricing'),
+    ('services', 'update', 'services.update', 'Update service details and per-day pricing'),
+    ('services', 'delete', 'services.delete', 'Soft-delete services'),
+    ('services', 'restore', 'services.restore', 'Restore soft-deleted services'),
 
     ('reports', 'view', 'reports.view', 'View practice reports'),
     ('reports', 'daily_income', 'reports.daily_income', 'View daily income report'),
@@ -79,5 +108,69 @@ JOIN permissions p ON p.permission_key IN (
 WHERE r.slug = 'DOCTOR'
   AND NOT EXISTS (
       SELECT 1 FROM role_permissions rp WHERE rp.role_id = r.id
+  )
+ON CONFLICT (role_id, permission_id) DO NOTHING;
+
+-- Grant Phase 3 doctor workflow permissions if DOCTOR has not yet received any appointments.* permissions
+INSERT INTO role_permissions (role_id, permission_id)
+SELECT r.id, p.id
+FROM roles r
+JOIN permissions p ON p.permission_key IN (
+    'appointments.view',
+    'appointments.create',
+    'appointments.update',
+    'appointments.reschedule',
+    'appointments.cancel',
+    'appointments.complete',
+    'appointments.mark_no_show'
+)
+WHERE r.slug = 'DOCTOR'
+  AND NOT EXISTS (
+      SELECT 1
+      FROM role_permissions rp
+      JOIN permissions ep ON ep.id = rp.permission_id
+      WHERE rp.role_id = r.id AND ep.module = 'appointments'
+  )
+ON CONFLICT (role_id, permission_id) DO NOTHING;
+
+-- Grant Phase 4 doctor workflow permissions if DOCTOR has not yet received visits.* or payments.* permissions
+INSERT INTO role_permissions (role_id, permission_id)
+SELECT r.id, p.id
+FROM roles r
+JOIN permissions p ON p.permission_key IN (
+    'visits.view',
+    'visits.complete',
+    'visits.update_summary',
+    'invoices.issue',
+    'invoices.void',
+    'payments.view',
+    'payments.create'
+)
+WHERE r.slug = 'DOCTOR'
+  AND NOT EXISTS (
+      SELECT 1
+      FROM role_permissions rp
+      JOIN permissions ep ON ep.id = rp.permission_id
+      WHERE rp.role_id = r.id AND ep.module = 'visits'
+  )
+ON CONFLICT (role_id, permission_id) DO NOTHING;
+
+-- Grant Services catalog permissions if DOCTOR has not yet received any services.* permissions
+INSERT INTO role_permissions (role_id, permission_id)
+SELECT r.id, p.id
+FROM roles r
+JOIN permissions p ON p.permission_key IN (
+    'services.view',
+    'services.create',
+    'services.update',
+    'services.delete',
+    'services.restore'
+)
+WHERE r.slug = 'DOCTOR'
+  AND NOT EXISTS (
+      SELECT 1
+      FROM role_permissions rp
+      JOIN permissions ep ON ep.id = rp.permission_id
+      WHERE rp.role_id = r.id AND ep.module = 'services'
   )
 ON CONFLICT (role_id, permission_id) DO NOTHING;

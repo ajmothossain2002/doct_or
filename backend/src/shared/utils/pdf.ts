@@ -4,18 +4,28 @@
  */
 
 export interface InvoicePdfInput {
+  practiceName: string;
+  practiceAddress?: string | null;
+  practicePhone?: string | null;
+  paymentInstructions?: string | null;
   invoiceNumber: string;
+  invoiceDate: string;
+  dueDate: string | null;
   visitDate: string;
+  visitCode: string | null;
   issuedAtIst: string;
+  currencyCode: string;
+  status: string;
   paymentStatus: string;
   doctorName: string;
   doctorCode: string | null;
+  doctorQualification?: string | null;
   patientName: string;
   patientCode: string;
   patientPhone: string | null;
   lineItems: Array<{
     description: string;
-    quantity: number;
+    quantity: string;
     unitPrice: string;
     lineTotal: string;
   }>;
@@ -27,6 +37,7 @@ export interface InvoicePdfInput {
   refundedAmount: string;
   outstandingAmount: string;
   notes: string | null;
+  voidReason?: string | null;
 }
 
 function escapePdfText(input: string): string {
@@ -60,77 +71,125 @@ function drawLine(ops: string[], x1: number, y1: number, x2: number, y2: number,
 
 export function buildInvoicePdfBuffer(invoice: InvoicePdfInput): Buffer {
   const ops: string[] = [];
+  const currency = invoice.currencyCode || 'INR';
   ops.push('0.15 0.19 0.25 RG 0.10 0.13 0.18 rg');
 
-  // Header
-  drawText(ops, 48, 792, 'DOCTOR ERP - CLINICAL INVOICE', { font: 'F2', size: 16 });
-  drawText(ops, 48, 774, `Invoice No: ${invoice.invoiceNumber}`, { font: 'F2', size: 11 });
-  drawText(ops, 360, 774, `Status: ${invoice.paymentStatus}`, { font: 'F2', size: 11 });
-  drawText(ops, 48, 758, `Visit Date: ${invoice.visitDate}`, { size: 9.5 });
-  drawText(ops, 360, 758, `Issued (IST): ${invoice.issuedAtIst}`, { size: 9.5 });
-  drawLine(ops, 48, 746, 547, 746, 1.0);
+  // Header & configurable practice branding (omitted safely when optional fields are empty)
+  drawText(ops, 48, 796, `${invoice.practiceName.toUpperCase()} - INVOICE`, { font: 'F2', size: 15 });
+  let headerY = 781;
+  if (invoice.practiceAddress) {
+    drawText(ops, 48, headerY, truncateText(invoice.practiceAddress, 55), { size: 8.5 });
+    headerY -= 12;
+  }
+  if (invoice.practicePhone) {
+    drawText(ops, 48, headerY, `Phone: ${invoice.practicePhone}`, { size: 8.5 });
+    headerY -= 12;
+  }
+
+  drawText(ops, 355, 796, `Invoice No: ${invoice.invoiceNumber}`, { font: 'F2', size: 10.5 });
+  drawText(ops, 355, 782, `Status: ${invoice.status}`, { font: 'F2', size: 10 });
+  drawText(ops, 355, 768, `Payment Status: ${invoice.paymentStatus}`, { size: 9 });
+
+  const metaTopY = Math.min(headerY - 4, 752);
+  drawText(ops, 48, metaTopY, `Invoice Date: ${invoice.invoiceDate}`, { size: 9.5 });
+  drawText(ops, 195, metaTopY, `Visit Date: ${invoice.visitDate}${invoice.visitCode ? ` (${invoice.visitCode})` : ''}`, { size: 9.5 });
+  if (invoice.dueDate) {
+    drawText(ops, 420, metaTopY, `Due Date: ${invoice.dueDate}`, { size: 9.5 });
+  }
+  drawText(ops, 48, metaTopY - 13, `Issued (IST): ${invoice.issuedAtIst}`, { size: 9 });
+  if (invoice.status === 'VOID' && invoice.voidReason) {
+    drawText(ops, 250, metaTopY - 13, truncateText(`Void Reason: ${invoice.voidReason}`, 52), {
+      font: 'F2',
+      size: 9,
+    });
+  }
+
+  const sep1Y = metaTopY - 24;
+  drawLine(ops, 48, sep1Y, 547, sep1Y, 1.0);
 
   // Patient & Doctor Metadata
-  drawText(ops, 48, 724, 'BILLED TO (PATIENT)', { font: 'F2', size: 9.5 });
-  drawText(ops, 48, 709, `${invoice.patientName} (${invoice.patientCode})`, { font: 'F2', size: 10.5 });
-  drawText(ops, 48, 694, `Phone: ${invoice.patientPhone || 'N/A'}`, { size: 9.5 });
+  const partyY = sep1Y - 18;
+  drawText(ops, 48, partyY, 'BILLED TO (PATIENT)', { font: 'F2', size: 9 });
+  drawText(ops, 48, partyY - 14, `${invoice.patientName} (${invoice.patientCode})`, {
+    font: 'F2',
+    size: 10.5,
+  });
+  drawText(ops, 48, partyY - 28, `Phone: ${invoice.patientPhone || 'N/A'}`, { size: 9.5 });
 
-  drawText(ops, 320, 724, 'CONSULTING DOCTOR', { font: 'F2', size: 9.5 });
+  drawText(ops, 320, partyY, 'CONSULTING DOCTOR', { font: 'F2', size: 9 });
   drawText(
     ops,
     320,
-    709,
+    partyY - 14,
     `${invoice.doctorName}${invoice.doctorCode ? ` (${invoice.doctorCode})` : ''}`,
     { font: 'F2', size: 10.5 },
   );
-  drawLine(ops, 48, 678, 547, 678, 0.5);
-
-  // Line Items Table Header
-  let y = 656;
-  drawText(ops, 48, y, 'Description', { font: 'F2', size: 10 });
-  drawText(ops, 330, y, 'Qty', { font: 'F2', size: 10 });
-  drawText(ops, 385, y, 'Unit Fee (INR)', { font: 'F2', size: 10 });
-  drawText(ops, 475, y, 'Total (INR)', { font: 'F2', size: 10 });
-  drawLine(ops, 48, y - 6, 547, y - 6, 0.8);
-  y -= 24;
-
-  const visibleItems = invoice.lineItems.slice(0, 18);
-  for (const item of visibleItems) {
-    drawText(ops, 48, y, truncateText(item.description, 46), { size: 9.5 });
-    drawText(ops, 335, y, String(item.quantity), { size: 9.5 });
-    drawText(ops, 390, y, item.unitPrice, { size: 9.5 });
-    drawText(ops, 480, y, item.lineTotal, { size: 9.5 });
-    y -= 18;
+  if (invoice.doctorQualification) {
+    drawText(ops, 320, partyY - 28, truncateText(invoice.doctorQualification, 40), { size: 9 });
   }
 
-  drawLine(ops, 48, y + 6, 547, y + 6, 0.6);
+  const sep2Y = partyY - 42;
+  drawLine(ops, 48, sep2Y, 547, sep2Y, 0.5);
+
+  // Line Items Table Header
+  let y = sep2Y - 20;
+  drawText(ops, 48, y, 'Description', { font: 'F2', size: 10 });
+  drawText(ops, 330, y, 'Days', { font: 'F2', size: 10 });
+  drawText(ops, 382, y, `Price/Day (${currency})`, { font: 'F2', size: 10 });
+  drawText(ops, 476, y, `Total (${currency})`, { font: 'F2', size: 10 });
+  drawLine(ops, 48, y - 6, 547, y - 6, 0.8);
+  y -= 22;
+
+  const visibleItems = invoice.lineItems.slice(0, 16);
+  for (const item of visibleItems) {
+    drawText(ops, 48, y, truncateText(item.description, 46), { size: 9.5 });
+    drawText(ops, 332, y, item.quantity, { size: 9.5 });
+    drawText(ops, 392, y, item.unitPrice, { size: 9.5 });
+    drawText(ops, 482, y, item.lineTotal, { size: 9.5 });
+    y -= 17;
+  }
+
+  drawLine(ops, 48, y + 5, 547, y + 5, 0.6);
   y -= 16;
 
   // Totals Summary
   const summaryRows: Array<[string, string, boolean]> = [
-    ['Subtotal:', `INR ${invoice.subtotalAmount}`, false],
-    ['Discount:', `- INR ${invoice.discountAmount}`, false],
-    ['Tax:', `INR ${invoice.taxAmount}`, false],
-    ['Invoice Total:', `INR ${invoice.totalAmount}`, true],
-    ['Paid Amount:', `INR ${invoice.paidAmount}`, false],
-    ['Refunded Amount:', `INR ${invoice.refundedAmount}`, false],
-    ['Outstanding Balance:', `INR ${invoice.outstandingAmount}`, true],
+    ['Subtotal:', `${currency} ${invoice.subtotalAmount}`, false],
   ];
+  if (Number(invoice.discountAmount) > 0) {
+    summaryRows.push(['Discount:', `- ${currency} ${invoice.discountAmount}`, false]);
+  }
+  if (Number(invoice.taxAmount) > 0) {
+    summaryRows.push(['Tax:', `${currency} ${invoice.taxAmount}`, false]);
+  }
+  summaryRows.push(['Grand Total:', `${currency} ${invoice.totalAmount}`, true]);
+  summaryRows.push(['Amount Paid:', `${currency} ${invoice.paidAmount}`, false]);
+  if (Number(invoice.refundedAmount) > 0) {
+    summaryRows.push(['Refunded:', `${currency} ${invoice.refundedAmount}`, false]);
+  }
+  summaryRows.push(['Outstanding Balance:', `${currency} ${invoice.outstandingAmount}`, true]);
 
   for (const [label, value, bold] of summaryRows) {
-    drawText(ops, 330, y, label, { font: bold ? 'F2' : 'F1', size: bold ? 10.5 : 9.5 });
+    drawText(ops, 325, y, label, { font: bold ? 'F2' : 'F1', size: bold ? 10.5 : 9.5 });
     drawText(ops, 455, y, value, { font: bold ? 'F2' : 'F1', size: bold ? 10.5 : 9.5 });
-    y -= 16;
+    y -= 15;
   }
 
   if (invoice.notes) {
-    y -= 10;
+    y -= 8;
     drawText(ops, 48, y, 'Notes:', { font: 'F2', size: 9.5 });
-    drawText(ops, 48, y - 14, truncateText(invoice.notes, 90), { size: 9 });
+    drawText(ops, 48, y - 13, truncateText(invoice.notes, 92), { size: 9 });
+    y -= 26;
+  }
+
+  if (invoice.paymentInstructions) {
+    y -= 6;
+    drawText(ops, 48, y, 'Payment Instructions:', { font: 'F2', size: 9.5 });
+    drawText(ops, 48, y - 13, truncateText(invoice.paymentInstructions, 92), { size: 9 });
   }
 
   drawLine(ops, 48, 72, 547, 72, 0.4);
-  drawText(ops, 48, 56, 'Generated by Doctor ERP. Amounts preserved as billed at time of visit.', {
+  drawText(ops, 48, 56, `Generated by ${invoice.practiceName}. Amounts preserved as billed at time of visit.`, {
     size: 8.5,
   });
 

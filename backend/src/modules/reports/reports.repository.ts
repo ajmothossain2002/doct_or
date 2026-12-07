@@ -61,6 +61,8 @@ export class ReportsRepository {
            COALESCE(SUM(GREATEST(i.total_amount - (i.paid_amount - i.refunded_amount), 0)), 0)::text AS outstanding_amount
          FROM invoices i
          WHERE i.payment_status <> 'CANCELLED'
+           AND i.invoice_status <> 'DRAFT'
+           AND i.invoice_status <> 'VOID'
            AND (i.issued_at AT TIME ZONE 'Asia/Kolkata')::date BETWEEN $1::date AND $2::date
            ${docFilterInv}
          GROUP BY 1
@@ -124,6 +126,8 @@ export class ReportsRepository {
            COALESCE(SUM(GREATEST(i.total_amount - (i.paid_amount - i.refunded_amount), 0)), 0)::text AS outstanding_amount
          FROM invoices i
          WHERE i.payment_status <> 'CANCELLED'
+           AND i.invoice_status <> 'DRAFT'
+           AND i.invoice_status <> 'VOID'
            AND EXTRACT(YEAR FROM (i.issued_at AT TIME ZONE 'Asia/Kolkata'))::int = $1
            ${docFilterInv}
          GROUP BY 1

@@ -203,8 +203,11 @@ export type AppointmentStatus =
   | 'CANCELLED'
   | 'NO_SHOW';
 
+export type AppointmentSortBy = 'appointment_date' | 'created_at' | 'status' | 'appointment_code';
+
 export interface AppointmentRecord {
   id: string;
+  appointmentCode: string;
   patientId: string;
   patientCode: string;
   patientName: string;
@@ -218,54 +221,132 @@ export interface AppointmentRecord {
   status: AppointmentStatus;
   reason: string | null;
   notes: string | null;
+  cancellationReason: string | null;
+  cancelledAt: string | null;
+  cancelledBy: string | null;
+  cancelledByName: string | null;
+  visitId: string | null;
+  visitCode: string | null;
+  invoiceId: string | null;
+  invoiceNumber: string | null;
+  createdAt: string;
+  updatedAt: string;
+  createdBy: string | null;
+  createdByName: string | null;
+  updatedBy: string | null;
+  updatedByName: string | null;
+}
+
+export interface CalendarEventSummary {
+  id: string;
+  appointmentCode: string;
+  patientId: string;
+  patientCode: string;
+  patientName: string;
+  doctorId: string;
+  doctorName: string;
+  appointmentDate: string;
+  startTime: string;
+  endTime: string;
+  status: AppointmentStatus;
+  reason: string | null;
+}
+
+export interface VisitRecord {
+  id: string;
+  visitCode: string;
+  appointmentId: string;
+  appointmentCode: string;
+  appointmentDate: string;
+  startTime: string;
+  endTime: string;
+  patientId: string;
+  patientCode: string;
+  patientName: string;
+  patientPhone: string | null;
+  doctorId: string;
+  doctorName: string;
+  doctorCode: string | null;
+  visitedAt: string;
+  status: 'COMPLETED';
+  summary: string | null;
+  invoiceId: string | null;
+  invoiceNumber: string | null;
+  invoiceStatus: string | null;
   createdAt: string;
   updatedAt: string;
 }
 
+export type InvoiceLifecycleStatus = 'DRAFT' | 'ISSUED' | 'PARTIALLY_PAID' | 'PAID' | 'VOID';
+export type DiscountType = 'FIXED' | 'PERCENT';
 export type PaymentStatus = 'UNPAID' | 'PARTIAL' | 'PAID' | 'REFUNDED' | 'CANCELLED';
 export type PaymentMethod = 'CASH' | 'UPI' | 'CARD' | 'BANK_TRANSFER' | 'OTHER';
 export type PaymentEntryType = 'PAYMENT' | 'REFUND';
 
 export interface InvoiceLineItemRecord {
   id: string;
+  serviceId: string | null;
+  serviceCode: string | null;
   description: string;
   quantity: number;
   unitPrice: string;
+  lineSubtotal: string;
+  discountAmount: string;
+  taxRate: string | null;
+  taxAmount: string;
   lineTotal: string;
   sortOrder: number;
 }
 
 export interface InvoicePaymentRecord {
   id: string;
+  paymentNumber: string;
   entryType: PaymentEntryType;
   amount: string;
   paymentMethod: PaymentMethod;
   referenceNumber: string | null;
   paidAt: string;
   notes: string | null;
+  receivedBy: string | null;
+  receivedByName: string | null;
 }
 
 export interface InvoiceRecord {
   id: string;
   invoiceNumber: string;
+  visitId: string | null;
+  visitCode: string | null;
   appointmentId: string | null;
+  appointmentCode: string | null;
   doctorId: string;
   doctorName: string;
   doctorCode: string | null;
+  doctorQualification: string | null;
   patientId: string;
   patientCode: string;
   patientName: string;
   patientPhone: string | null;
   visitDate: string;
+  invoiceDate: string;
+  dueDate: string | null;
+  currencyCode: string;
   subtotalAmount: string;
+  discountType: DiscountType | null;
+  discountValue: string;
   discountAmount: string;
+  taxRate: string | null;
   taxAmount: string;
   totalAmount: string;
   paidAmount: string;
   refundedAmount: string;
+  balanceAmount: string;
   outstandingAmount: string;
+  status: InvoiceLifecycleStatus;
   paymentStatus: PaymentStatus;
   notes: string | null;
+  voidedAt: string | null;
+  voidedBy: string | null;
+  voidReason: string | null;
   issuedAt: string;
   createdAt: string;
   updatedAt: string;
@@ -274,6 +355,27 @@ export interface InvoiceRecord {
 export interface InvoiceDetailRecord extends InvoiceRecord {
   lineItems: InvoiceLineItemRecord[];
   payments: InvoicePaymentRecord[];
+}
+
+export type ServiceStatusFilter = 'active' | 'deleted' | 'all';
+export type ServiceSortBy = 'updated_at' | 'created_at' | 'name' | 'price_per_day' | 'service_code';
+
+export interface ServiceRecord {
+  id: string;
+  serviceCode: string;
+  name: string;
+  description: string | null;
+  pricePerDay: string;
+  doctorId: string | null;
+  doctorName: string | null;
+  isActive: boolean;
+  isDeleted: boolean;
+  deletedAt: string | null;
+  deletedBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+  createdBy: string | null;
+  updatedBy: string | null;
 }
 
 export interface IncomeReportRow {

@@ -211,7 +211,7 @@ describe.skipIf(!dbAvailable)('Phases 3-5: Calendar, Invoicing, PDF & Income Rep
       });
     expect(invRes.status).toBe(201);
     const invoice = invRes.body.data;
-    expect(invoice.invoiceNumber).toMatch(/^INV-\d{4,}$/);
+    expect(invoice.invoiceNumber).toMatch(/^INV-(?:\d{4}-)?\d{4,}$/);
     expect(invoice.subtotalAmount).toBe('1000.00');
     expect(invoice.totalAmount).toBe('990.00');
     expect(invoice.paymentStatus).toBe('UNPAID');

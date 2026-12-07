@@ -1,7 +1,9 @@
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   BarChart3,
+  BriefcaseMedical,
   CalendarDays,
+  ClipboardCheck,
   FileSpreadsheet,
   FileText,
   KeyRound,
@@ -65,13 +67,31 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Calendar',
     path: '/calendar',
     icon: CalendarDays,
-    permissions: ['calendar.view'],
+    permissions: ['calendar.view', 'appointments.view'],
+  },
+  {
+    label: 'Appointments',
+    path: '/appointments',
+    icon: FileText,
+    permissions: ['appointments.view', 'calendar.view'],
+  },
+  {
+    label: 'Visits',
+    path: '/visits',
+    icon: ClipboardCheck,
+    permissions: ['visits.view'],
   },
   {
     label: 'Patients',
     path: '/patients',
     icon: Stethoscope,
     permissions: ['patients.view'],
+  },
+  {
+    label: 'Services',
+    path: '/services',
+    icon: BriefcaseMedical,
+    permissions: ['services.view'],
   },
   {
     label: 'Invoices',

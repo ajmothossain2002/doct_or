@@ -1,21 +1,82 @@
 import { Router } from 'express';
 import { authenticate } from '../../middleware/authenticate';
-import { requirePermission } from '../../middleware/authorize';
+import { requireAnyPermission, requirePermission } from '../../middleware/authorize';
 import {
+  appointmentHistoryController,
+  assignAppointmentDoctorController,
+  availabilityController,
   cancelAppointmentController,
+  completeAppointmentController,
   createAppointmentController,
   getAppointmentController,
   listAppointmentsController,
+  noShowAppointmentController,
+  rescheduleAppointmentController,
   updateAppointmentController,
 } from './appointments.controller';
 
 const router = Router();
 router.use(authenticate);
 
-router.get('/', requirePermission('calendar.view'), listAppointmentsController);
-router.post('/', requirePermission('calendar.create'), createAppointmentController);
-router.get('/:id', requirePermission('calendar.view'), getAppointmentController);
-router.patch('/:id', requirePermission('calendar.update'), updateAppointmentController);
-router.delete('/:id', requirePermission('calendar.delete'), cancelAppointmentController);
+router.get(
+  '/',
+  requireAnyPermission('appointments.view', 'calendar.view'),
+  listAppointmentsController,
+);
+router.get(
+  '/availability',
+  requireAnyPermission('appointments.view', 'calendar.view'),
+  availabilityController,
+);
+router.post(
+  '/',
+  requireAnyPermission('appointments.create', 'calendar.create'),
+  createAppointmentController,
+);
+router.get(
+  '/:id',
+  requireAnyPermission('appointments.view', 'calendar.view'),
+  getAppointmentController,
+);
+router.patch(
+  '/:id',
+  requireAnyPermission('appointments.update', 'calendar.update'),
+  updateAppointmentController,
+);
+router.post(
+  '/:id/reschedule',
+  requireAnyPermission('appointments.reschedule', 'calendar.update'),
+  rescheduleAppointmentController,
+);
+router.post(
+  '/:id/cancel',
+  requireAnyPermission('appointments.cancel', 'calendar.delete'),
+  cancelAppointmentController,
+);
+router.delete(
+  '/:id',
+  requireAnyPermission('appointments.cancel', 'calendar.delete'),
+  cancelAppointmentController,
+);
+router.post(
+  '/:id/complete',
+  requireAnyPermission('appointments.complete', 'visits.complete', 'calendar.update'),
+  completeAppointmentController,
+);
+router.post(
+  '/:id/no-show',
+  requireAnyPermission('appointments.mark_no_show', 'calendar.update'),
+  noShowAppointmentController,
+);
+router.post(
+  '/:id/assign-doctor',
+  requirePermission('appointments.assign_doctor'),
+  assignAppointmentDoctorController,
+);
+router.get(
+  '/:id/history',
+  requireAnyPermission('appointments.view_audit', 'audit.view'),
+  appointmentHistoryController,
+);
 
 export default router;

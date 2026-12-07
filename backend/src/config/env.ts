@@ -31,6 +31,15 @@ const envSchema = z.object({
   SAMPLE_DOCTOR_EMAIL: z.string().email().default('doctor@doctor-erp.local'),
   SAMPLE_DOCTOR_PASSWORD: z.string().min(8).default('Doctor@12345'),
   APP_TIMEZONE: z.string().default('Asia/Kolkata'),
+  PRACTICE_NAME: z.string().default('Doctor ERP'),
+  PRACTICE_ADDRESS: z.string().optional().default(''),
+  PRACTICE_PHONE: z.string().optional().default(''),
+  PRACTICE_TAX_ENABLED: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => v === 'true'),
+  PRACTICE_DEFAULT_CURRENCY: z.string().length(3).default('INR'),
+  PRACTICE_PAYMENT_INSTRUCTIONS: z.string().optional().default(''),
 });
 
 const parsed = envSchema.safeParse({

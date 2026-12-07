@@ -115,7 +115,7 @@ export function ReportsPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1">
             {canDaily ? (
               <button
@@ -159,27 +159,27 @@ export function ReportsPage() {
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4">
         {tab === 'daily' ? (
           <>
-            <div className="flex items-center gap-2 text-xs font-medium text-slate-600">
-              <span>From</span>
+            <div className="flex w-full items-center gap-2 text-xs font-medium text-slate-600 sm:w-auto">
+              <span className="w-10 shrink-0 sm:w-auto">From</span>
               <input
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="rounded-xl border border-slate-200 px-3 py-1.5 text-sm"
+                className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-1.5 text-sm sm:flex-initial"
               />
             </div>
-            <div className="flex items-center gap-2 text-xs font-medium text-slate-600">
-              <span>To</span>
+            <div className="flex w-full items-center gap-2 text-xs font-medium text-slate-600 sm:w-auto">
+              <span className="w-10 shrink-0 sm:w-auto">To</span>
               <input
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="rounded-xl border border-slate-200 px-3 py-1.5 text-sm"
+                className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-1.5 text-sm sm:flex-initial"
               />
             </div>
           </>
         ) : (
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-600">
+          <div className="flex w-full items-center gap-2 text-xs font-medium text-slate-600 sm:w-auto">
             <span>Year</span>
             <input
               type="number"
@@ -196,7 +196,7 @@ export function ReportsPage() {
           <select
             value={doctorId}
             onChange={(e) => setDoctorId(e.target.value)}
-            className="rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-700"
+            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-700 sm:w-auto"
           >
             <option value="">All Doctors (System-wide)</option>
             {doctors.map((d) => (
