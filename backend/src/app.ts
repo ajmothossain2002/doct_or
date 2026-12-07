@@ -7,13 +7,18 @@ import { env } from './config/env';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { requestContext } from './middleware/requestContext';
 import appointmentsRoutes from './modules/appointments/appointments.routes';
+import calendarRoutes from './modules/appointments/calendar.routes';
 import auditRoutes from './modules/audit/audit.routes';
 import authRoutes from './modules/auth/auth.routes';
 import dashboardRoutes from './modules/dashboard/dashboard.routes';
+import invoicesRoutes from './modules/invoices/invoices.routes';
 import patientsRoutes from './modules/patients/patients.routes';
 import permissionsRoutes from './modules/permissions/permissions.routes';
+import reportsRoutes from './modules/reports/reports.routes';
 import rolesRoutes from './modules/roles/roles.routes';
+import servicesRoutes from './modules/services/services.routes';
 import usersRoutes from './modules/users/users.routes';
+import visitsRoutes from './modules/visits/visits.routes';
 
 const allowedOrigins = env.CORS_ORIGIN.split(',')
   .map((o) => o.trim())
@@ -64,7 +69,12 @@ export function createApp() {
   app.use('/api/v1/dashboard', dashboardRoutes);
   app.use('/api/v1/audit-logs', auditRoutes);
   app.use('/api/v1/patients', patientsRoutes);
+  app.use('/api/v1/services', servicesRoutes);
   app.use('/api/v1/appointments', appointmentsRoutes);
+  app.use('/api/v1/visits', visitsRoutes);
+  app.use('/api/v1/calendar', calendarRoutes);
+  app.use('/api/v1/invoices', invoicesRoutes);
+  app.use('/api/v1/reports', reportsRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

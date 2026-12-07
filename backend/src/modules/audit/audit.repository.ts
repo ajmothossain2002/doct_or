@@ -43,6 +43,10 @@ export class AuditRepository {
       params.push(filter.entityType);
       where.push(`a.entity_type = $${params.length}`);
     }
+    if (filter.entityId) {
+      params.push(filter.entityId);
+      where.push(`a.entity_id = $${params.length}::uuid`);
+    }
     if (filter.userId) {
       params.push(filter.userId);
       where.push(`a.user_id = $${params.length}::uuid`);

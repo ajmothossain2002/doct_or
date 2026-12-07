@@ -2,14 +2,18 @@
 
 Role-based doctor practice-management foundation built with **React + Vite + TypeScript + Tailwind CSS**, **Node.js + Express + TypeScript**, **PostgreSQL**, **Nginx**, and **Docker Compose**.
 
-## Phase 1 Scope
+## Implemented Scope (Phases 1–5)
 
-- Dockerized `frontend` (Nginx on host `8080` -> container `80`), `backend` (internal port `3001`), and `db` (PostgreSQL, internal port `5432`)
+- Dockerized `frontend` (Nginx on host `8080` -> container `80`, or `FRONTEND_PORT` in `.env`), `backend` (internal port `3001`), and `db` (PostgreSQL, internal port `5432`)
 - Transactional SQL migrations (`schema_migrations`) and idempotent role/permission/Super Admin seed scripts
 - Argon2id password hashing, short-lived JWT access tokens (memory-only on client), and SHA-256 hashed rotating refresh tokens in `HttpOnly` + `SameSite` cookies with reuse detection and double-submit CSRF protection
-- Dynamic data-driven RBAC (`users.*`, `roles.*`, `audit.view`, etc.), last-active-Super-Admin protection, and doctor-level ownership isolation foundation (`patients` & `appointments`)
+- Dynamic data-driven RBAC, last-active-Super-Admin protection, and doctor-level record ownership isolation across patients, appointments, invoices, PDFs, and income reports
 - Centralized, append-only `audit_logs` with `Asia/Kolkata` display formatting and automatic secret stripping
-- Admin and Doctor application layouts, Login, Profile/Change Password, Dashboard, User Management, Role Management, Permission Matrix, and Audit Log screens
+- **Patient Management:** Register with server-generated `PAT-YYYY-000001` codes, normalized phone search, structured address/emergency contact, primary doctor assignment/reassignment, archive/restore lifecycle, visit history, and patient-scoped audit trail (`patients.view`, `patients.create`, `patients.update`, `patients.archive`, `patients.restore`, `patients.assign`, `patients.view_all`, `patients.view_audit`)
+- **Services Catalog:** Create, edit, search, soft-delete, and restore billable clinic services (`SRV-YYYY-000001`) with `price_per_day` (`services.view`, `services.view_all`, `services.create`, `services.update`, `services.delete`, `services.restore`) for direct selection on invoice line items (priced by `Days × Price/Day`, snapshotted immutably onto invoices)
+- **Calendar & Appointments:** Month, Week, Day, and chronological List views (`Asia/Kolkata` clinic schedule) with server-generated `APT-YYYY-000001` codes, 10–240 minute duration validation, DB-backed GiST overlap prevention, workflow state transitions (`SCHEDULED`, `CONFIRMED`, `COMPLETED`, `CANCELLED`, `NO_SHOW`), doctor reassignment, and appointment audit history (`appointments.view`, `appointments.view_all`, `appointments.create`, `appointments.update`, `appointments.reschedule`, `appointments.cancel`, `appointments.complete`, `appointments.mark_no_show`, `appointments.assign_doctor`, `appointments.view_audit`)
+- **Visits, Invoicing & PDF Export:** Transactional appointment-to-visit completion (`VIS-YYYY-000001`), permission-restricted visit summaries (`visits.view`, `visits.complete`, `visits.update_summary`), per-visit consultation/service fees entered at invoice creation (never from `doctor_profiles`), decimal-safe minor-unit arithmetic (`NUMERIC(12,2)` / `NUMERIC(12,3)`), `INV-YYYY-000001` & `PAY-YYYY-000001` concurrency-safe numbering, Draft/Issued/Partially Paid/Paid/Void lifecycle, transactional partial/full payments with race-safe balance checks, downloadable A4 PDF invoices (`invoice-INV-...pdf`), and RBAC permissions (`invoices.view`, `invoices.view_all`, `invoices.create`, `invoices.issue`, `invoices.download`, `invoices.void`, `payments.view`, `payments.create`, `payments.view_all`)
+- **Income Reports:** Daily and monthly reports in `Asia/Kolkata` distinguishing invoiced, paid, refunded, net collected, and outstanding amounts, with CSV export
 
 > **Business rule note:** `doctor_profiles` intentionally omits `consultation_fee`. Consultation/service fees are entered and preserved per visit at invoice creation (Phase 2).
 
@@ -125,4 +129,8 @@ npm run build
 - **Users:** `GET /users`, `POST /users`, `GET /users/:id`, `PATCH /users/:id`, `PATCH /users/:id/status`, `PUT /users/:id/roles`
 - **Roles & Permissions:** `GET /roles`, `POST /roles`, `GET /roles/:id`, `PATCH /roles/:id`, `DELETE /roles/:id`, `PUT /roles/:id/permissions`, `GET /permissions`, `GET /permissions/modules`
 - **Dashboard & Audit:** `GET /dashboard/summary`, `GET /audit-logs`
-- **Foundational Ownership-Scoped Reads:** `GET /patients`, `GET /patients/:id`, `GET /appointments`, `GET /appointments/:id`
+- **Patients:** `GET/POST /patients`, `GET/PATCH /patients/:id`, `POST /patients/:id/archive`, `POST /patients/:id/restore`, `POST /patients/:id/assign-doctor`, `GET /patients/:id/audit-logs`
+- **Services:** `GET/POST /services`, `GET/PATCH/DELETE /services/:id`, `POST /services/:id/restore`
+- **Appointments & Calendar:** `GET/POST /appointments`, `GET /appointments/availability`, `GET/PATCH/DELETE /appointments/:id`, `POST /appointments/:id/reschedule`, `POST /appointments/:id/cancel`, `POST /appointments/:id/complete`, `POST /appointments/:id/no-show`, `POST /appointments/:id/assign-doctor`, `GET /appointments/:id/history`, `GET /calendar/events`
+- **Visits & Invoices:** `GET /visits`, `GET/PATCH /visits/:id`, `POST /visits/:id/invoices`, `GET/POST /invoices`, `GET/PATCH /invoices/:id`, `POST /invoices/:id/issue`, `POST /invoices/:id/void`, `POST /invoices/:id/cancel`, `GET/POST /invoices/:id/payments`, `GET /invoices/:id/pdf`
+- **Reports:** `GET /reports/income/daily`, `GET /reports/income/monthly`

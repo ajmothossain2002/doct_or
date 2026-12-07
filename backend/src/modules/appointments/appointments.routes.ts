@@ -1,42 +1,82 @@
-import { NextFunction, Request, Response, Router } from 'express';
+import { Router } from 'express';
 import { authenticate } from '../../middleware/authenticate';
-import { assertDoctorRecordAccess, requirePermission } from '../../middleware/authorize';
-import { AppError } from '../../shared/errors/AppError';
-import { sendSuccess } from '../../shared/utils/response';
-import { uuidSchema, validateSchema } from '../../shared/validators/common';
-import { appointmentsRepository } from './appointments.repository';
+import { requireAnyPermission, requirePermission } from '../../middleware/authorize';
+import {
+  appointmentHistoryController,
+  assignAppointmentDoctorController,
+  availabilityController,
+  cancelAppointmentController,
+  completeAppointmentController,
+  createAppointmentController,
+  getAppointmentController,
+  listAppointmentsController,
+  noShowAppointmentController,
+  rescheduleAppointmentController,
+  updateAppointmentController,
+} from './appointments.controller';
 
 const router = Router();
 router.use(authenticate);
 
-router.get('/', requirePermission('calendar.view'), async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const hasGlobalRead = req.auth!.permissions.has('users.view');
-    const items = await appointmentsRepository.listScoped(hasGlobalRead ? null : req.auth!.userId);
-    sendSuccess(res, {
-      message: 'Appointments fetched successfully.',
-      data: items,
-    });
-  } catch (error) {
-    next(error);
-  }
-});
-
-router.get('/:id', requirePermission('calendar.view'), async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const id = validateSchema(uuidSchema, req.params.id);
-    const appointment = await appointmentsRepository.findById(id);
-    if (!appointment) {
-      throw new AppError(404, 'APPOINTMENT_NOT_FOUND', 'Appointment record not found.');
-    }
-    assertDoctorRecordAccess(req, appointment.doctorId, 'users.view');
-    sendSuccess(res, {
-      message: 'Appointment fetched successfully.',
-      data: appointment,
-    });
-  } catch (error) {
-    next(error);
-  }
-});
+router.get(
+  '/',
+  requireAnyPermission('appointments.view', 'calendar.view'),
+  listAppointmentsController,
+);
+router.get(
+  '/availability',
+  requireAnyPermission('appointments.view', 'calendar.view'),
+  availabilityController,
+);
+router.post(
+  '/',
+  requireAnyPermission('appointments.create', 'calendar.create'),
+  createAppointmentController,
+);
+router.get(
+  '/:id',
+  requireAnyPermission('appointments.view', 'calendar.view'),
+  getAppointmentController,
+);
+router.patch(
+  '/:id',
+  requireAnyPermission('appointments.update', 'calendar.update'),
+  updateAppointmentController,
+);
+router.post(
+  '/:id/reschedule',
+  requireAnyPermission('appointments.reschedule', 'calendar.update'),
+  rescheduleAppointmentController,
+);
+router.post(
+  '/:id/cancel',
+  requireAnyPermission('appointments.cancel', 'calendar.delete'),
+  cancelAppointmentController,
+);
+router.delete(
+  '/:id',
+  requireAnyPermission('appointments.cancel', 'calendar.delete'),
+  cancelAppointmentController,
+);
+router.post(
+  '/:id/complete',
+  requireAnyPermission('appointments.complete', 'visits.complete', 'calendar.update'),
+  completeAppointmentController,
+);
+router.post(
+  '/:id/no-show',
+  requireAnyPermission('appointments.mark_no_show', 'calendar.update'),
+  noShowAppointmentController,
+);
+router.post(
+  '/:id/assign-doctor',
+  requirePermission('appointments.assign_doctor'),
+  assignAppointmentDoctorController,
+);
+router.get(
+  '/:id/history',
+  requireAnyPermission('appointments.view_audit', 'audit.view'),
+  appointmentHistoryController,
+);
 
 export default router;

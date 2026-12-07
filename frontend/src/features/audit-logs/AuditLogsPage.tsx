@@ -91,6 +91,11 @@ export function AuditLogsPage() {
           <option value="auth">auth</option>
           <option value="users">users</option>
           <option value="roles">roles</option>
+          <option value="patients">patients</option>
+          <option value="services">services</option>
+          <option value="calendar">calendar</option>
+          <option value="visits">visits</option>
+          <option value="invoices">invoices</option>
         </select>
         <input
           type="date"
@@ -231,7 +236,7 @@ export function AuditLogsPage() {
           </div>
 
           {meta && meta.totalPages > 1 ? (
-            <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
+            <div className="flex flex-col gap-2 border-t border-slate-100 px-4 py-3 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-5">
               <span>
                 Page {meta.page} of {meta.totalPages} ({meta.total} entries)
               </span>

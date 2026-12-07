@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import { describe, expect, it } from 'vitest';
+import { env } from '../src/config/env';
 import { assertDoctorRecordAccess } from '../src/middleware/authorize';
 import { CSRF_COOKIE_NAME, verifyCsrf } from '../src/middleware/csrf';
 import { AppError } from '../src/shared/errors/AppError';
@@ -74,8 +75,9 @@ describe('Security & Authorization Unit Tests', () => {
     verifyCsrf(badReq, {} as Response, next);
     expect(nextErrors[0]).toBeInstanceOf(AppError);
 
+    const allowedOrigin = env.CORS_ORIGIN.split(',')[0]!.trim();
     const goodReq = {
-      headers: { origin: 'http://localhost:8080' },
+      headers: { origin: allowedOrigin },
       cookies: { [CSRF_COOKIE_NAME]: 'matching-csrf' },
       header: (name: string) => (name.toLowerCase() === 'x-csrf-token' ? 'matching-csrf' : undefined),
     } as unknown as Request;

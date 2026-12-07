@@ -108,9 +108,19 @@ def t_dev(args: argparse.Namespace) -> int:
     """Start development stack with Vite HMR, backend watch, and DB port 5432."""
     if not ensure_docker_ready() or not ensure_env_file():
         return 1
-    cmd = COMPOSE_DEV + ["up", "--build"]
+    cmd = COMPOSE_DEV + ["up"]
+    if not args.no_build:
+        cmd.append("--build")
     if args.detach:
         cmd.extend(["-d", "--wait"])
+        rc = run(cmd)
+        if rc == 0:
+            port = load_env_map().get("FRONTEND_PORT", "8080")
+            print(
+                f"\nDev stack running in background -> http://localhost:{port}\n"
+                "Tip: Run 'python tasks.py logs' to tail live logs, or run 'python tasks.py dev' (without -d) for foreground terminal logs."
+            )
+        return rc
     return run(cmd)
 
 
@@ -241,6 +251,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_dev = sub.add_parser("dev", help=t_dev.__doc__)
     p_dev.add_argument("-d", "--detach", action="store_true", help="Run dev stack in background")
+    p_dev.add_argument("--no-build", action="store_true", help="Skip image rebuild (useful offline)")
 
     sub.add_parser("dev-down", help=t_dev_down.__doc__)
 
