@@ -9,9 +9,11 @@ import {
   appointmentListQuerySchema,
   assignAppointmentDoctorSchema,
   availabilityQuerySchema,
+  batchAvailabilitySchema,
   calendarEventsQuerySchema,
   cancelAppointmentSchema,
   createAppointmentSchema,
+  createBatchAppointmentsSchema,
   rescheduleAppointmentSchema,
   updateAppointmentSchema,
 } from './appointments.validator';
@@ -113,6 +115,25 @@ export async function availabilityController(
   }
 }
 
+export async function batchAvailabilityController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const body = validateSchema(batchAvailabilitySchema, req.body);
+    const result = await appointmentsService.checkBatchAvailability(body, buildScope(req));
+    sendSuccess(res, {
+      message: result.allAvailable
+        ? 'All selected dates are available.'
+        : 'Some selected dates have scheduling conflicts.',
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function getAppointmentController(
   req: Request,
   res: Response,
@@ -145,6 +166,30 @@ export async function createAppointmentController(
       statusCode: 201,
       message: 'Appointment scheduled successfully.',
       data: created,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function batchCreateAppointmentsController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const body = validateSchema(createBatchAppointmentsSchema, req.body);
+    const result = await appointmentsService.createBatchAppointments(body, buildScope(req), {
+      ipAddress: req.clientIp,
+      userAgent: req.userAgent,
+    });
+    sendSuccess(res, {
+      statusCode: 201,
+      message:
+        result.skippedDates.length > 0
+          ? `Scheduled ${result.created.length} appointment(s); skipped ${result.skippedDates.length} conflicting date(s).`
+          : `Scheduled ${result.created.length} appointment(s) successfully.`,
+      data: result,
     });
   } catch (error) {
     next(error);

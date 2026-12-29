@@ -10,7 +10,10 @@ import {
   AppointmentStatus,
   CalendarEventsFilter,
 } from './appointments.types';
-import { resolveEndTimeAndValidateDuration } from './appointments.validator';
+import {
+  expandScheduleDates,
+  resolveEndTimeAndValidateDuration,
+} from './appointments.validator';
 
 export interface AppointmentActorScope {
   userId: string;
@@ -125,6 +128,64 @@ export class AppointmentsService {
       available: !overlaps,
       endTime: resolved.endTime,
       message: overlaps ? 'Slot conflicts with an existing appointment.' : 'Slot is available.',
+    };
+  }
+
+  async checkBatchAvailability(
+    input: {
+      dates: string[];
+      startTime: string;
+      endTime?: string;
+      durationMinutes?: number;
+      doctorId?: string;
+    },
+    scope: AppointmentActorScope,
+  ): Promise<{
+    endTime: string;
+    allAvailable: boolean;
+    results: Array<{ date: string; available: boolean; message: string }>;
+  }> {
+    const canAssign = scope.canViewAll || scope.canAssignDoctor;
+    if (!canAssign && input.doctorId && input.doctorId !== scope.userId) {
+      throw new AppError(
+        403,
+        'FORBIDDEN',
+        'You are not authorized to check another doctor’s availability.',
+      );
+    }
+
+    const resolved = resolveEndTimeAndValidateDuration(
+      input.startTime,
+      input.endTime,
+      input.durationMinutes,
+    );
+    if (resolved.error) {
+      throw new AppError(400, 'VALIDATION_ERROR', resolved.error);
+    }
+
+    const uniqueDates = Array.from(new Set(input.dates)).sort();
+    const doctorId = canAssign ? (input.doctorId ?? scope.userId) : scope.userId;
+
+    const results = await Promise.all(
+      uniqueDates.map(async (date) => {
+        const overlaps = await appointmentsRepository.hasOverlappingSlot({
+          doctorId,
+          appointmentDate: date,
+          startTime: input.startTime,
+          endTime: resolved.endTime,
+        });
+        return {
+          date,
+          available: !overlaps,
+          message: overlaps ? 'Conflicts with an existing appointment.' : 'Available.',
+        };
+      }),
+    );
+
+    return {
+      endTime: resolved.endTime,
+      allAvailable: results.every((r) => r.available),
+      results,
     };
   }
 
@@ -247,6 +308,152 @@ export class AppointmentsService {
       });
 
       return created!;
+    });
+  }
+
+  async createBatchAppointments(
+    input: {
+      patientId: string;
+      doctorId?: string;
+      dates?: string[];
+      dateRange?: { from: string; to: string; daysOfWeek?: number[] };
+      startTime: string;
+      endTime?: string;
+      durationMinutes?: number;
+      status: 'SCHEDULED' | 'CONFIRMED';
+      reason?: string | null;
+      notes?: string | null;
+      skipConflicts: boolean;
+    },
+    scope: AppointmentActorScope,
+    meta: RequestMeta,
+  ): Promise<{ created: AppointmentRecord[]; skippedDates: string[] }> {
+    const canAssign = scope.canViewAll || scope.canAssignDoctor;
+    if (!canAssign && input.doctorId && input.doctorId !== scope.userId) {
+      throw new AppError(
+        403,
+        'OWNERSHIP_FORBIDDEN',
+        'Doctors can only schedule appointments on their own calendar.',
+      );
+    }
+
+    const resolved = resolveEndTimeAndValidateDuration(
+      input.startTime,
+      input.endTime,
+      input.durationMinutes,
+    );
+    if (resolved.error) {
+      throw new AppError(400, 'VALIDATION_ERROR', resolved.error);
+    }
+
+    const expanded = expandScheduleDates(input.dates, input.dateRange);
+    if (expanded.error) {
+      throw new AppError(400, 'VALIDATION_ERROR', expanded.error);
+    }
+
+    return withTransaction(async (client) => {
+      const patient = await appointmentsRepository.findPatientForScheduling(input.patientId, client);
+      if (!patient) {
+        throw new AppError(404, 'PATIENT_NOT_FOUND', 'Active patient record not found.');
+      }
+
+      if (!canAssign && patient.primaryDoctorId !== scope.userId) {
+        throw new AppError(
+          403,
+          'OWNERSHIP_FORBIDDEN',
+          'You cannot schedule appointments for another doctor’s patient.',
+        );
+      }
+
+      const doctorId = canAssign ? (input.doctorId ?? patient.primaryDoctorId) : scope.userId;
+      const doctorValid = await appointmentsRepository.verifyActiveDoctorUser(doctorId, client);
+      if (!doctorValid) {
+        throw new AppError(
+          400,
+          'INVALID_DOCTOR',
+          'Target doctor must be an active user with the Doctor role.',
+        );
+      }
+
+      const availableDates: string[] = [];
+      const conflictingDates: string[] = [];
+
+      // Acquire per-doctor/per-date advisory locks in deterministic sorted order
+      for (const date of expanded.dates) {
+        await appointmentsRepository.acquireScheduleLock(doctorId, date, client);
+        const overlaps = await appointmentsRepository.hasOverlappingSlot(
+          {
+            doctorId,
+            appointmentDate: date,
+            startTime: input.startTime,
+            endTime: resolved.endTime,
+          },
+          client,
+        );
+        if (overlaps) {
+          conflictingDates.push(date);
+        } else {
+          availableDates.push(date);
+        }
+      }
+
+      if (conflictingDates.length > 0 && !input.skipConflicts) {
+        throw new AppError(
+          409,
+          'SCHEDULE_CONFLICT',
+          `The selected time slot conflicts on ${conflictingDates.length} date(s): ${conflictingDates.join(', ')}.`,
+          { conflictingDates },
+        );
+      }
+
+      if (availableDates.length === 0) {
+        throw new AppError(
+          409,
+          'SCHEDULE_CONFLICT',
+          'All selected dates conflict with existing appointments.',
+          { conflictingDates },
+        );
+      }
+
+      const createdList: AppointmentRecord[] = [];
+      for (const date of availableDates) {
+        const appointmentCode = await appointmentsRepository.generateNextAppointmentCode(client);
+        const appointmentId = await appointmentsRepository.create(
+          {
+            appointmentCode,
+            patientId: input.patientId,
+            doctorId,
+            appointmentDate: date,
+            startTime: input.startTime,
+            endTime: resolved.endTime,
+            status: input.status,
+            reason: input.reason ?? null,
+            notes: input.notes ?? null,
+            actorId: scope.userId,
+          },
+          client,
+        );
+
+        const created = await appointmentsRepository.findById(appointmentId, client);
+        createdList.push(created!);
+
+        await auditService.record({
+          userId: scope.userId,
+          action: 'APPOINTMENT_CREATED',
+          module: 'calendar',
+          entityType: 'appointment',
+          entityId: appointmentId,
+          newValues: safeScheduleSnapshot(created!),
+          ipAddress: meta.ipAddress,
+          userAgent: meta.userAgent,
+          client,
+        });
+      }
+
+      return {
+        created: createdList,
+        skippedDates: conflictingDates,
+      };
     });
   }
 

@@ -1,7 +1,8 @@
 {
+  "author": "SWD Ajmot",
+  "description": "Doctor ERP — Role-based clinic practice management system by SWD Ajmot",
   "name": "doctor-erp-backend",
   "version": "1.0.0",
-  "description": "Doctor ERP Phase 1 Backend API",
   "main": "dist/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",

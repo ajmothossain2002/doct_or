@@ -11,6 +11,7 @@ export const APPOINTMENT_STATUSES = [
 
 export const MIN_APPOINTMENT_DURATION_MINUTES = 10;
 export const MAX_APPOINTMENT_DURATION_MINUTES = 240;
+export const MAX_BATCH_APPOINTMENT_DATES = 60;
 
 const dateOnlySchema = z
   .string()
@@ -205,3 +206,146 @@ export const assignAppointmentDoctorSchema = z.object({
 });
 
 export const appointmentHistoryQuerySchema = paginationQuerySchema;
+
+export function expandScheduleDates(
+  dates?: string[],
+  dateRange?: { from: string; to: string; daysOfWeek?: number[] },
+): { dates: string[]; error?: string } {
+  const unique = new Set<string>();
+
+  if (dates && dates.length > 0) {
+    for (const d of dates) {
+      unique.add(d);
+    }
+  }
+
+  if (dateRange) {
+    if (dateRange.to < dateRange.from) {
+      return { dates: [], error: 'End date cannot be earlier than start date.' };
+    }
+    const [fy, fm, fd] = dateRange.from.split('-').map(Number);
+    const [ty, tm, td] = dateRange.to.split('-').map(Number);
+    const startUtc = Date.UTC(fy!, fm! - 1, fd!);
+    const endUtc = Date.UTC(ty!, tm! - 1, td!);
+    const totalDaysSpan = Math.floor((endUtc - startUtc) / 86_400_000) + 1;
+    if (totalDaysSpan > 366) {
+      return { dates: [], error: 'Date range span cannot exceed 366 days.' };
+    }
+
+    const allowedDays =
+      dateRange.daysOfWeek && dateRange.daysOfWeek.length > 0
+        ? new Set(dateRange.daysOfWeek)
+        : null;
+
+    for (let cursor = startUtc; cursor <= endUtc; cursor += 86_400_000) {
+      const dt = new Date(cursor);
+      if (allowedDays && !allowedDays.has(dt.getUTCDay())) {
+        continue;
+      }
+      const iso = dt.toISOString().slice(0, 10);
+      unique.add(iso);
+      if (unique.size > MAX_BATCH_APPOINTMENT_DATES) {
+        return {
+          dates: [],
+          error: `You can schedule at most ${MAX_BATCH_APPOINTMENT_DATES} dates in a single batch.`,
+        };
+      }
+    }
+  }
+
+  const sorted = Array.from(unique).sort();
+  if (sorted.length === 0) {
+    return { dates: [], error: 'Select at least one valid appointment date.' };
+  }
+  if (sorted.length > MAX_BATCH_APPOINTMENT_DATES) {
+    return {
+      dates: [],
+      error: `You can schedule at most ${MAX_BATCH_APPOINTMENT_DATES} dates in a single batch.`,
+    };
+  }
+  return { dates: sorted };
+}
+
+export const batchAvailabilitySchema = z
+  .object({
+    dates: z.array(dateOnlySchema).min(1).max(MAX_BATCH_APPOINTMENT_DATES),
+    startTime: timeSchema,
+    endTime: timeSchema.optional(),
+    durationMinutes: z.coerce
+      .number()
+      .int()
+      .min(MIN_APPOINTMENT_DURATION_MINUTES)
+      .max(MAX_APPOINTMENT_DURATION_MINUTES)
+      .optional(),
+    doctorId: uuidSchema.optional(),
+  })
+  .superRefine((data, ctx) => {
+    const check = resolveEndTimeAndValidateDuration(
+      data.startTime,
+      data.endTime,
+      data.durationMinutes,
+    );
+    if (check.error) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: check.error,
+        path: ['endTime'],
+      });
+    }
+  });
+
+export const createBatchAppointmentsSchema = z
+  .object({
+    patientId: uuidSchema,
+    doctorId: uuidSchema.optional(),
+    dates: z.array(dateOnlySchema).min(1).max(MAX_BATCH_APPOINTMENT_DATES).optional(),
+    dateRange: z
+      .object({
+        from: dateOnlySchema,
+        to: dateOnlySchema,
+        daysOfWeek: z.array(z.number().int().min(0).max(6)).min(1).max(7).optional(),
+      })
+      .optional(),
+    startTime: timeSchema,
+    endTime: timeSchema.optional(),
+    durationMinutes: z.coerce
+      .number()
+      .int()
+      .min(MIN_APPOINTMENT_DURATION_MINUTES)
+      .max(MAX_APPOINTMENT_DURATION_MINUTES)
+      .optional(),
+    status: z.enum(['SCHEDULED', 'CONFIRMED']).default('SCHEDULED'),
+    reason: optionalText(500).optional(),
+    notes: optionalText(2000).optional(),
+    skipConflicts: z.boolean().default(false),
+  })
+  .superRefine((data, ctx) => {
+    const check = resolveEndTimeAndValidateDuration(
+      data.startTime,
+      data.endTime,
+      data.durationMinutes,
+    );
+    if (check.error) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: check.error,
+        path: ['endTime'],
+      });
+    }
+    if ((!data.dates || data.dates.length === 0) && !data.dateRange) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Provide at least one date or a date range.',
+        path: ['dates'],
+      });
+      return;
+    }
+    const expanded = expandScheduleDates(data.dates, data.dateRange);
+    if (expanded.error) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: expanded.error,
+        path: ['dates'],
+      });
+    }
+  });
