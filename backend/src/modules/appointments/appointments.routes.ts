@@ -5,6 +5,8 @@ import {
   appointmentHistoryController,
   assignAppointmentDoctorController,
   availabilityController,
+  batchAvailabilityController,
+  batchCreateAppointmentsController,
   cancelAppointmentController,
   completeAppointmentController,
   createAppointmentController,
@@ -29,9 +31,19 @@ router.get(
   availabilityController,
 );
 router.post(
+  '/availability/batch',
+  requireAnyPermission('appointments.view', 'calendar.view'),
+  batchAvailabilityController,
+);
+router.post(
   '/',
   requireAnyPermission('appointments.create', 'calendar.create'),
   createAppointmentController,
+);
+router.post(
+  '/batch',
+  requireAnyPermission('appointments.create', 'calendar.create'),
+  batchCreateAppointmentsController,
 );
 router.get(
   '/:id',

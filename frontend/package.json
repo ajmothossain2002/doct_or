@@ -3,6 +3,8 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "author": "SWD Ajmot",
+  "description": "Doctor ERP — Role-based clinic practice management system by SWD Ajmot",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

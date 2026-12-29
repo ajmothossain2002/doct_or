@@ -6,6 +6,43 @@ import { checkDatabaseHealth, closeDatabasePool, pool } from '../src/config/data
 import { env } from '../src/config/env';
 import { runMigrations } from '../src/database/migrate';
 import { runSeeds } from '../src/database/seed';
+import {
+  createBatchAppointmentsSchema,
+  expandScheduleDates,
+} from '../src/modules/appointments/appointments.validator';
+
+describe('Batch Schedule Date Expansion & Validation Unit Tests', () => {
+  it('expands date ranges with weekday filters, deduplicates dates, and enforces max 60 dates', () => {
+    // 2027-04-05 (Mon) through 2027-04-11 (Sun), Mon/Wed/Fri = Apr 5, 7, 9
+    const expanded = expandScheduleDates(undefined, {
+      from: '2027-04-05',
+      to: '2027-04-11',
+      daysOfWeek: [1, 3, 5],
+    });
+    expect(expanded.error).toBeUndefined();
+    expect(expanded.dates).toEqual(['2027-04-05', '2027-04-07', '2027-04-09']);
+
+    const reversed = expandScheduleDates(undefined, {
+      from: '2027-04-10',
+      to: '2027-04-05',
+    });
+    expect(reversed.error).toContain('End date cannot be earlier');
+
+    const overLimit = expandScheduleDates(undefined, {
+      from: '2027-01-01',
+      to: '2027-03-15',
+    });
+    expect(overLimit.error).toContain('at most 60 dates');
+
+    const validSchema = createBatchAppointmentsSchema.safeParse({
+      patientId: crypto.randomUUID(),
+      dates: ['2027-04-05', '2027-04-07', '2027-04-05'],
+      startTime: '10:00',
+      durationMinutes: 30,
+    });
+    expect(validSchema.success).toBe(true);
+  });
+});
 
 const dbAvailable = await checkDatabaseHealth();
 
@@ -540,5 +577,82 @@ describe.skipIf(!dbAvailable)('Phase 3 PRD: Appointments & Calendar Integration 
     expect(listRes.status).toBe(200);
     expect(listRes.body.meta.limit).toBe(2);
     expect(listRes.body.data.length).toBeLessThanOrEqual(2);
+  });
+
+  it('supports batch multi-date and date-range scheduling, conflict rollback, and skipConflicts mode', async () => {
+    const batchDates = ['2027-04-05', '2027-04-07', '2027-04-09'];
+
+    // Create a blocking conflict on 2027-04-07 10:00
+    const blockerRes = await request(app)
+      .post('/api/v1/appointments')
+      .set('Authorization', `Bearer ${docAToken}`)
+      .send({
+        patientId: patAId,
+        appointmentDate: '2027-04-07',
+        startTime: '10:00',
+        durationMinutes: 30,
+        reason: 'Existing blocker',
+      });
+    expect(blockerRes.status).toBe(201);
+
+    // Batch availability check flags only 2027-04-07 as unavailable
+    const batchAvail = await request(app)
+      .post('/api/v1/appointments/availability/batch')
+      .set('Authorization', `Bearer ${docAToken}`)
+      .send({
+        dates: batchDates,
+        startTime: '10:00',
+        durationMinutes: 30,
+      });
+    expect(batchAvail.status).toBe(200);
+    expect(batchAvail.body.data.allAvailable).toBe(false);
+    const conflictItem = batchAvail.body.data.results.find(
+      (r: { date: string }) => r.date === '2027-04-07',
+    );
+    expect(conflictItem.available).toBe(false);
+
+    // Default atomic batch (skipConflicts: false) rejects all and leaves 2027-04-05 empty
+    const atomicFail = await request(app)
+      .post('/api/v1/appointments/batch')
+      .set('Authorization', `Bearer ${docAToken}`)
+      .send({
+        patientId: patAId,
+        dates: batchDates,
+        startTime: '10:00',
+        durationMinutes: 30,
+        skipConflicts: false,
+      });
+    expect(atomicFail.status).toBe(409);
+    expect(atomicFail.body.error.details.conflictingDates).toEqual(['2027-04-07']);
+
+    const checkRolledBack = await request(app)
+      .get('/api/v1/appointments/availability')
+      .set('Authorization', `Bearer ${docAToken}`)
+      .query({ date: '2027-04-05', startTime: '10:00', durationMinutes: 30 });
+    expect(checkRolledBack.body.data.available).toBe(true);
+
+    // Date-range with weekday filter (Mon/Wed/Fri in 2027-04-05..2027-04-09 -> Apr 5, 7, 9) + skipConflicts: true
+    const partialSuccess = await request(app)
+      .post('/api/v1/appointments/batch')
+      .set('Authorization', `Bearer ${docAToken}`)
+      .send({
+        patientId: patAId,
+        dateRange: {
+          from: '2027-04-05',
+          to: '2027-04-09',
+          daysOfWeek: [1, 3, 5],
+        },
+        startTime: '10:00',
+        durationMinutes: 30,
+        reason: 'Multi-session therapy',
+        skipConflicts: true,
+      });
+    expect(partialSuccess.status).toBe(201);
+    expect(partialSuccess.body.data.created.length).toBe(2);
+    expect(partialSuccess.body.data.skippedDates).toEqual(['2027-04-07']);
+    expect(partialSuccess.body.data.created.map((a: { appointmentDate: string }) => a.appointmentDate)).toEqual([
+      '2027-04-05',
+      '2027-04-09',
+    ]);
   });
 });

@@ -131,6 +131,6 @@ npm run build
 - **Dashboard & Audit:** `GET /dashboard/summary`, `GET /audit-logs`
 - **Patients:** `GET/POST /patients`, `GET/PATCH /patients/:id`, `POST /patients/:id/archive`, `POST /patients/:id/restore`, `POST /patients/:id/assign-doctor`, `GET /patients/:id/audit-logs`
 - **Services:** `GET/POST /services`, `GET/PATCH/DELETE /services/:id`, `POST /services/:id/restore`
-- **Appointments & Calendar:** `GET/POST /appointments`, `GET /appointments/availability`, `GET/PATCH/DELETE /appointments/:id`, `POST /appointments/:id/reschedule`, `POST /appointments/:id/cancel`, `POST /appointments/:id/complete`, `POST /appointments/:id/no-show`, `POST /appointments/:id/assign-doctor`, `GET /appointments/:id/history`, `GET /calendar/events`
+- **Appointments & Calendar:** `GET/POST /appointments`, `POST /appointments/batch`, `GET /appointments/availability`, `POST /appointments/availability/batch`, `GET/PATCH/DELETE /appointments/:id`, `POST /appointments/:id/reschedule`, `POST /appointments/:id/cancel`, `POST /appointments/:id/complete`, `POST /appointments/:id/no-show`, `POST /appointments/:id/assign-doctor`, `GET /appointments/:id/history`, `GET /calendar/events`
 - **Visits & Invoices:** `GET /visits`, `GET/PATCH /visits/:id`, `POST /visits/:id/invoices`, `GET/POST /invoices`, `GET/PATCH /invoices/:id`, `POST /invoices/:id/issue`, `POST /invoices/:id/void`, `POST /invoices/:id/cancel`, `GET/POST /invoices/:id/payments`, `GET /invoices/:id/pdf`
 - **Reports:** `GET /reports/income/daily`, `GET /reports/income/monthly`

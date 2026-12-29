@@ -76,6 +76,23 @@ export async function checkAvailabilityApi(params: {
   return data.data;
 }
 
+export async function checkBatchAvailabilityApi(payload: {
+  dates: string[];
+  startTime: string;
+  endTime?: string;
+  durationMinutes?: number;
+  doctorId?: string;
+}) {
+  const { data } = await api.post<
+    ApiResponse<{
+      endTime: string;
+      allAvailable: boolean;
+      results: Array<{ date: string; available: boolean; message: string }>;
+    }>
+  >('/appointments/availability/batch', payload);
+  return data.data;
+}
+
 export async function getAppointmentDetailApi(id: string) {
   const { data } = await api.get<ApiResponse<AppointmentRecord>>(`/appointments/${id}`);
   return data.data;
@@ -93,6 +110,25 @@ export async function createAppointmentApi(payload: {
   notes?: string | null;
 }) {
   const { data } = await api.post<ApiResponse<AppointmentRecord>>('/appointments', payload);
+  return data.data;
+}
+
+export async function createBatchAppointmentsApi(payload: {
+  patientId: string;
+  doctorId?: string;
+  dates?: string[];
+  dateRange?: { from: string; to: string; daysOfWeek?: number[] };
+  startTime: string;
+  endTime?: string;
+  durationMinutes?: number;
+  status?: 'SCHEDULED' | 'CONFIRMED';
+  reason?: string | null;
+  notes?: string | null;
+  skipConflicts?: boolean;
+}) {
+  const { data } = await api.post<
+    ApiResponse<{ created: AppointmentRecord[]; skippedDates: string[] }>
+  >('/appointments/batch', payload);
   return data.data;
 }
 
